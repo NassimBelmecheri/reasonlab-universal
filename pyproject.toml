@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reasonlab-universal"
+version = "0.1.0"
+description = "Verified repository reasoning and abstraction reuse for agentic systems"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+arc = ["numpy>=1.24"]
+
+[project.scripts]
+reasonlab = "reasonlab_universal.cli:main"
+
+[tool.setuptools]
+packages = ["reasonlab_universal", "plugin"]
+py-modules = [
+  "abstractions",
+  "bench",
+  "coding",
+  "copilot_adapter",
+  "engine",
+  "paired",
+  "providers",
+  "repair",
+  "repository",
+  "repository_agent",
+  "search_control",
+  "show",
+  "universal",
+  "worker",
+]

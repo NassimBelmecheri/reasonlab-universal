@@ -1,0 +1,10 @@
+--- a/sample.py
++++ b/sample.py
+@@ -1,6 +1,6 @@
+ """Small demonstration module."""
+ def is_adult(x):
+-    return x > 18
++    return x >= 18
+ 
+ def unrelated(x):
+     return x * 2
