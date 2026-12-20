@@ -43,6 +43,7 @@ if __name__=='__main__':
     a.add_argument('--cli',action='store_true',help='use Copilot CLI instead of REASONLAB_CHAT_URL')
     a.add_argument('--model',default='mai-code-2-flash')
     a.add_argument('--reasoning-effort',default='low')
+    a.add_argument('--timeout',type=int,default=180)
     a.add_argument('--limit',type=int)
     a.add_argument('--seed',type=int)
     a.add_argument('--out',type=Path)
@@ -54,6 +55,7 @@ if __name__=='__main__':
             cwd=Path.cwd(),
             usage_dir=Path('.reasonlab')/'usage',
             reasoning_effort=args.reasoning_effort,
+            timeout=args.timeout,
         )
         provider=adapter.engine_provider()
     else:

@@ -166,7 +166,8 @@ class CopilotCLI:
     def generate_program(self, packet: dict, cap: int) -> tuple[str, dict]:
         prompt = (
             "Write one general Python implementation of solve(x) for the goal and "
-            "examples below. Return Python source only, defining solve(x). Do not "
+            "examples below. Return concise Python source only, defining solve(x), "
+            "with no explanation or markdown and no more than 180 lines. Do not "
             "hardcode example cases, access files, use network, or include markdown. "
             "Use only pure computation and standard-library imports.\n"
             f"Budget: {cap} output tokens.\n"
