@@ -6,10 +6,17 @@ import os
 import shutil
 import subprocess
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
 from copilot_adapter import _extract_json_value, _strip_fence
+
+
+@dataclass
+class ProviderMessage:
+    content: str
+    usage: dict
 
 
 class AgentProvider(Protocol):
@@ -70,6 +77,15 @@ class OpenAICompatibleProvider:
         self.total_usage["input_tokens"] += float(usage.get("prompt_tokens", 0))
         self.total_usage["output_tokens"] += float(usage.get("completion_tokens", 0))
         return str(content), usage
+
+    def request(self, prompt: str) -> ProviderMessage:
+        content, usage = self._request(
+            "You are a planning/research/review role in a verified coding agent. "
+            "Return only JSON when requested.",
+            prompt,
+            4096,
+        )
+        return ProviderMessage(content, usage)
 
     def generate_program(self, packet: dict, cap: int) -> tuple[str, dict]:
         system = (

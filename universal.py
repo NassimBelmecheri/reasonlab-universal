@@ -9,6 +9,7 @@ from abstractions import AbstractionLibrary
 from copilot_adapter import CopilotCLI
 from repository import RepositoryIndex
 from repository_agent import RepositoryAgent
+from orchestrator import ReasoningOrchestrator
 from search_control import SearchController
 
 
@@ -21,6 +22,7 @@ def main() -> None:
     parser.add_argument("--attempts", type=int, default=3)
     parser.add_argument("--test-command")
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--orchestrate", action="store_true")
     parser.add_argument("--index", type=Path)
     parser.add_argument("--library", type=Path)
     parser.add_argument("--search-state", type=Path)
@@ -45,13 +47,21 @@ def main() -> None:
         usage_dir=state / "usage",
         reasoning_effort=args.reasoning_effort,
     )
-    result = agent.solve(
-        args.goal,
-        provider,
-        attempts=args.attempts,
-        test_command=args.test_command,
-        apply=args.apply,
-    )
+    if args.orchestrate:
+        result = ReasoningOrchestrator(agent, provider).run(
+            args.goal,
+            attempts=args.attempts,
+            test_command=args.test_command,
+            apply=args.apply,
+        )
+    else:
+        result = agent.solve(
+            args.goal,
+            provider,
+            attempts=args.attempts,
+            test_command=args.test_command,
+            apply=args.apply,
+        )
     result["usage"] = provider.total_usage
     print(json.dumps(result, indent=2))
     if not result["passed"]:

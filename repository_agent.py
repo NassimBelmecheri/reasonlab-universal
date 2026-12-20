@@ -15,6 +15,8 @@ from typing import Callable, Iterable
 
 from abstractions import Abstraction, AbstractionLibrary
 from repository import RepositoryIndex
+from repository_graph import RepositoryGraph
+from sandbox import ProcessSandbox
 from search_control import SearchController
 
 
@@ -26,6 +28,7 @@ class ValidationReport:
     stdout: str
     stderr: str
     duration_s: float
+    sandbox: dict
 
 
 def _safe_path(root: Path, relative: str) -> Path:
@@ -91,12 +94,15 @@ class RepositoryAgent:
     ):
         self.root = Path(root).resolve()
         self.index = index or RepositoryIndex.build(self.root)
+        self.graph = RepositoryGraph.from_index(self.index)
+        self.sandbox = ProcessSandbox()
         state_dir = self.root / ".reasonlab"
         self.library = library or AbstractionLibrary(state_dir / "abstractions.json")
         self.controller = controller or SearchController(state_dir / "search.json")
 
     def refresh(self) -> RepositoryIndex:
         self.index = RepositoryIndex.build(self.root)
+        self.graph = RepositoryGraph.from_index(self.index)
         return self.index
 
     def _candidate_files(self, payload: dict) -> dict[str, str]:
@@ -158,14 +164,11 @@ class RepositoryAgent:
                 _atomic_write(_safe_path(workspace, relative), content)
             command = command or _test_command(workspace)
             try:
-                completed = subprocess.run(
+                completed = self.sandbox.run(
                     command,
                     cwd=workspace,
                     env=_sanitized_env(),
-                    capture_output=True,
-                    text=True,
                     timeout=timeout,
-                    check=False,
                 )
                 stdout = completed.stdout[-20_000:]
                 stderr = completed.stderr[-20_000:]
@@ -181,6 +184,7 @@ class RepositoryAgent:
                 stdout=stdout,
                 stderr=stderr,
                 duration_s=time.perf_counter() - started,
+                sandbox=asdict(self.sandbox.capabilities),
             )
 
     def apply(self, files: dict[str, str]) -> list[str]:
@@ -200,6 +204,9 @@ class RepositoryAgent:
         except BaseException:
             for target, backup in backups.items():
                 _atomic_write(target, backup.read_text(encoding="utf-8"))
+            for target in targets.values():
+                if target not in backups and target.exists():
+                    target.unlink()
             raise
 
     def solve(
@@ -244,6 +251,7 @@ class RepositoryAgent:
                 "attempt": attempt,
                 "summary": payload.get("summary", ""),
                 "files": sorted(files),
+                "scope": self.graph.scope(sorted(files)),
                 "tests": payload.get("tests", []),
                 "usage": usage,
                 "validation": asdict(report),

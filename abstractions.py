@@ -58,6 +58,12 @@ class Abstraction:
     total_cost: float = 0.0
     status: str = "draft"
     evidence: list[dict] = field(default_factory=list)
+    signature: str = ""
+    effects: list[str] = field(default_factory=list)
+    domains: list[str] = field(default_factory=list)
+    validation_runs: int = 0
+    holdout_runs: int = 0
+    generalization_score: float = 0.0
     created_at: float = field(default_factory=time.time)
     updated_at: float = field(default_factory=time.time)
 
@@ -70,6 +76,9 @@ class Abstraction:
         language: str = "python",
         tags: Iterable[str] = (),
         files: Iterable[str] = (),
+        signature: str = "",
+        effects: Iterable[str] = (),
+        domains: Iterable[str] = (),
     ) -> "Abstraction":
         digest = hashlib.sha256(
             f"{name}\0{goal}\0{language}\0{source}".encode("utf-8")
@@ -82,6 +91,9 @@ class Abstraction:
             language=language,
             tags=sorted(set(tags)),
             files=sorted(set(files)),
+            signature=signature,
+            effects=sorted(set(effects)),
+            domains=sorted(set(domains)),
         )
 
     @classmethod
@@ -157,6 +169,12 @@ class AbstractionLibrary:
         if item is None:
             return False
         item.updated_at = time.time()
+        item.validation_runs += int(validation_passed)
+        item.holdout_runs += int(holdout_passed)
+        total_runs = item.validation_runs + item.holdout_runs
+        item.generalization_score = (
+            item.holdout_runs / total_runs if total_runs else 0.0
+        )
         if evidence is not None:
             item.evidence.append(evidence)
             item.evidence = item.evidence[-20:]
@@ -213,7 +231,8 @@ class AbstractionLibrary:
             tag_score = len(wanted_tags & {tag.lower() for tag in item.tags})
             mean = (item.successes + 1) / (item.successes + item.failures + 2)
             exploration = math.sqrt(math.log(total_uses) / max(1, item.uses))
-            reliability = 0.6 * mean + 0.2 * exploration
+            generalization = 0.2 * item.generalization_score
+            reliability = 0.6 * mean + 0.2 * exploration + generalization
             cost_penalty = min(0.2, item.total_cost / max(1, item.uses) / 100_000)
             score = overlap + 0.15 * tag_score + reliability - cost_penalty
             scored.append((score, item))

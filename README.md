@@ -20,6 +20,15 @@ gateways, and `CommandProvider` adapts any agent CLI that accepts a prompt argum
 or stdin. This keeps repository reasoning, verification, abstraction memory, and
 search control independent of the model vendor.
 
+Repository reasoning can use explicit roles:
+
+    reasonlab "refactor the storage layer" --root . --orchestrate --apply
+
+The orchestrator separates planning, repository research, coding, verification, and
+critique. `RepositoryGraph` tracks import relationships, reverse impact, symbols, and
+candidate tests. `ParallelSearch` evaluates bounded hypotheses concurrently, while
+`evaluation.py` provides paired repeated runs and Wilson confidence intervals.
+
 Use with CPython 3.11+. Linux hosts use libseccomp when available for a strong worker
 sandbox. Windows and other hosts use an AST/import-restricted compatibility worker;
 that mode is not a hostile-code security boundary. NumPy is needed only for the

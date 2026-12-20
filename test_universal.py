@@ -6,9 +6,13 @@ from pathlib import Path
 
 from abstractions import Abstraction, AbstractionLibrary
 from copilot_adapter import _extract_json_value
+from evaluation import CaseResult, aggregate
+from parallel_search import ParallelSearch
 from repository import RepositoryIndex
 from repository_agent import RepositoryAgent
+from repository_graph import RepositoryGraph
 import reasonlab_universal
+from sandbox import detect_sandbox
 from search_control import SearchController
 
 
@@ -42,6 +46,41 @@ class UniversalChecks(unittest.TestCase):
             loaded = RepositoryIndex.load(saved)
             self.assertEqual(set(index.records), set(loaded.records))
             self.assertIn("calculate_total", loaded.context("calculate total"))
+
+    def test_repository_graph_tracks_imports_and_tests(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "app.py").write_text(
+                "from helper import value\n\ndef run(): return value()\n",
+                encoding="utf-8",
+            )
+            (root / "helper.py").write_text(
+                "def value(): return 2\n",
+                encoding="utf-8",
+            )
+            (root / "test_app.py").write_text(
+                "from app import run\n",
+                encoding="utf-8",
+            )
+            graph = RepositoryGraph.from_index(RepositoryIndex.build(root))
+            self.assertIn("helper.py", graph.edges["app.py"])
+            self.assertIn("test_app.py", graph.tests_for(["app.py"]))
+
+    def test_parallel_search_and_evaluation(self):
+        results = ParallelSearch(max_workers=2).run(
+            [1, 2, 3],
+            lambda value: (value, float(value)),
+        )
+        self.assertEqual(3, results[0].value)
+        summary = aggregate(
+            [CaseResult("a", True, cost=2), CaseResult("b", False, cost=1)]
+        )
+        self.assertEqual(0.5, summary.accuracy)
+        self.assertLess(summary.wilson_low, summary.accuracy)
+
+    def test_sandbox_reports_platform_capabilities(self):
+        capabilities = detect_sandbox()
+        self.assertTrue(capabilities.mechanisms)
 
     def test_abstraction_library_requires_holdout_for_promotion(self):
         with tempfile.TemporaryDirectory() as directory:
